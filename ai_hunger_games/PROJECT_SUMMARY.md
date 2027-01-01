@@ -16,7 +16,6 @@ ai_hunger_games/
 ├── evolution.py                     # Elimination & mutation logic
 ├── simulation.py                    # Main simulation engine
 ├── logger.py                        # JSON & CSV logging
-├── __init__.py                      # Package initialization
 │
 ├── prompts/
 │   └── base_personalities.json     # 8 diverse agent personalities

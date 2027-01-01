@@ -8,6 +8,16 @@ import random
 from datetime import datetime
 
 
+def match_agent_name(text: str, names: List[str]) -> Optional[str]:
+    """Find the agent a model named, allowing for extras like "Agent The Artist" or "**The Artist**"."""
+    text = text.lower()
+    # Longest first, so "The Artist Neo" is not read as its parent "The Artist".
+    for name in sorted(names, key=len, reverse=True):
+        if name.lower() in text:
+            return name
+    return None
+
+
 class Agent:
     """
     Represents an AI agent in the Hunger Games simulation.
@@ -189,8 +199,9 @@ Justification here."""
         
         # Parse response
         lines = vote_response.strip().split('\n', 1)
-        voted_for = lines[0].strip()
-        justification = lines[1].strip() if len(lines) > 1 else "No justification provided."
+        voted_for = match_agent_name(lines[0], list(answers))
+        # Small models keep reviewing the other agents after the blank line
+        justification = lines[1].strip().split('\n\n')[0] if len(lines) > 1 else "No justification provided."
         
         # Validate vote (must be one of the available agents)
         if voted_for not in available_answers:

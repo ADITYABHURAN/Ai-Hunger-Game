@@ -17,7 +17,7 @@ class EvolutionManager:
     
     Uses genetic algorithm concepts:
     - Selection: Eliminate weakest agent
-    - Crossover: Inherit traits from successful agents
+    - Inheritance: Copy the personality of one surviving parent, weighted by votes
     - Mutation: Add random variations to create diversity
     """
     
@@ -112,6 +112,13 @@ class EvolutionManager:
         
         # Generate name
         new_name = self._generate_evolved_name(parent, base_name)
+        # Answers and votes are keyed by name, so a repeat would merge two agents
+        taken = {a.name for a in existing_agents}
+        taken.update(r["agent_name"] for r in self.elimination_history + self.creation_history)
+        base, n = new_name, 2
+        while new_name in taken:
+            new_name = f"{base} {n}"
+            n += 1
         
         # Create new agent
         new_agent = Agent(

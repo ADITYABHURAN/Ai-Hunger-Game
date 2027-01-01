@@ -3,9 +3,10 @@ Voting system for AI Hunger Games.
 Implements single-choice and ranked-choice voting mechanisms.
 """
 
+import random
 from typing import Dict, List, Tuple, Any
-from collections import Counter, defaultdict
-from agent import Agent
+from collections import defaultdict
+from agent import Agent, match_agent_name
 from llm_interface import LLMInterface
 
 
@@ -83,7 +84,8 @@ class VotingSystem:
         Returns:
             Dictionary with vote tallies and justifications
         """
-        votes: Dict[str, int] = defaultdict(int)
+        # Start everyone at 0, so an agent nobody voted for can still lose.
+        votes: Dict[str, int] = {agent.name: 0 for agent in agents}
         vote_details: List[Dict[str, str]] = []
         justifications: Dict[str, List[str]] = defaultdict(list)
         
@@ -111,8 +113,7 @@ class VotingSystem:
         
         # Update agent vote counts
         for agent in agents:
-            if agent.name in votes:
-                agent.votes_received += votes[agent.name]
+            agent.votes_received += votes[agent.name]
         
         result = {
             "method": "single-choice",
@@ -138,7 +139,7 @@ class VotingSystem:
         """
         Conduct ranked-choice voting where agents rank all answers.
         
-        Uses instant-runoff method for determining winner.
+        Uses a Borda count: first place earns the most points, last the fewest.
         
         Args:
             agents: List of participating agents
@@ -175,13 +176,17 @@ class VotingSystem:
             print(f"  ✓ {agent.name} submitted rankings")
         
         # Calculate ranked-choice results
-        points = defaultdict(float)
+        points: Dict[str, float] = {name: 0.0 for name in answers}
         num_candidates = len(answers)
         
         # Award points: 1st place gets n points, 2nd gets n-1, etc.
         for ranking in rankings:
             for idx, agent_name in enumerate(ranking):
                 points[agent_name] += (num_candidates - idx)
+        
+        # Parent selection uses votes_received, so count first places here too
+        for agent in agents:
+            agent.votes_received += sum(1 for r in rankings if r and r[0] == agent.name)
         
         result = {
             "method": "ranked-choice",
@@ -261,13 +266,12 @@ Justification: [Your reasoning]"""
                 # Extract agent name from numbered list
                 parts = line.split('.', 1) if '.' in line else line.split('-', 1)
                 if len(parts) > 1:
-                    name = parts[1].strip()
-                    if name in available_answers:
+                    name = match_agent_name(parts[1], list(answers))
+                    if name in available_answers and name not in ranked_list:
                         ranked_list.append(name)
         
         # Fallback: if parsing failed, use random order
         if not ranked_list:
-            import random
             ranked_list = list(available_answers.keys())
             random.shuffle(ranked_list)
             justification = "Ranking parsing failed, random order used."
@@ -298,7 +302,6 @@ Justification: [Your reasoning]"""
                 summary += f"  {agent_name:20} | {bar} {count} vote(s)\n"
             
             summary += f"\n🏆 Most votes: {sorted_votes[0][0]} ({sorted_votes[0][1]} votes)\n"
-            summary += f"❌ Least votes: {sorted_votes[-1][0]} ({sorted_votes[-1][1]} votes)\n"
             
         elif vote_result['method'] == 'ranked-choice':
             points = vote_result['points']
@@ -309,14 +312,13 @@ Justification: [Your reasoning]"""
                 summary += f"  {agent_name:20} | {pts:.1f} points\n"
             
             summary += f"\n🏆 Highest score: {sorted_points[0][0]} ({sorted_points[0][1]:.1f} points)\n"
-            summary += f"❌ Lowest score: {sorted_points[-1][0]} ({sorted_points[-1][1]:.1f} points)\n"
         
         summary += f"\n{'='*60}\n"
         return summary
     
     def get_loser(self, vote_result: Dict[str, Any]) -> str:
         """
-        Determine which agent has the fewest votes/points.
+        Determine which agent has the fewest votes/points. Ties are broken at random.
         
         Args:
             vote_result: Vote result dictionary
@@ -324,17 +326,11 @@ Justification: [Your reasoning]"""
         Returns:
             Name of the agent with lowest score
         """
-        if vote_result['method'] == 'single-choice':
-            votes = vote_result['votes']
-            if not votes:
-                return ""
-            return min(votes.items(), key=lambda x: x[1])[0]
-        elif vote_result['method'] == 'ranked-choice':
-            points = vote_result['points']
-            if not points:
-                return ""
-            return min(points.items(), key=lambda x: x[1])[0]
-        return ""
+        scores = vote_result.get('votes') or vote_result.get('points')
+        if not scores:
+            return ""
+        lowest = min(scores.values())
+        return random.choice([name for name, score in scores.items() if score == lowest])
     
     def get_winner(self, vote_result: Dict[str, Any]) -> str:
         """
