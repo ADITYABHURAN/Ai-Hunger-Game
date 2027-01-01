@@ -60,7 +60,7 @@ DEFAULT_QUESTIONS: list[str] = [
 MAX_MEMORY_SIZE: int = 10  # Maximum number of memories to keep
 
 # API Configuration (for optional web interface)
-API_HOST: str = "0.0.0.0"
+API_HOST: str = "127.0.0.1"  # Local only: the API has no login
 API_PORT: int = 8000
 
 

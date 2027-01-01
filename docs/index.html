@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Hunger Games replay</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8ea,#17110c);--ink:light-dark(#24160b,#f6e9d8);--soft:light-dark(#6f5a47,#b9a48e);--card:light-dark(#ffe9c2,#2a1e14);--fire:#c8370d;--win:light-dark(#1f6b3a,#7bd199)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:20px 16px}
+h1{margin:0;font-size:40px;line-height:1.05}h2{margin:24px 0 4px;font-size:24px}h3{margin:0;font-size:17px;overflow-wrap:anywhere}
+p{margin:6px 0;max-width:70ch}small{color:var(--soft);font-size:14px}a{color:inherit}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{min-height:44px;min-width:44px;padding:0 14px;font:inherit;font-weight:600;border:0;border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--fire);color:#fff}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+article{background:var(--card);border-radius:10px;padding:14px;margin-top:10px}
+article.out{outline:3px solid var(--fire)}article.out h3::after{content:" is out";color:var(--fire)}
+@media(prefers-color-scheme:dark){article.out h3::after{color:#ff8a5c}}
+.bar{height:12px;border-radius:6px;background:var(--win);margin:8px 0 4px}
+details{margin-top:6px}summary{cursor:pointer;min-height:28px}
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Hunger Games</h1>
+  <p>Eight AI agents answer a question and vote for the best answer. The one with the fewest votes is out, and a new agent is born from a survivor. This is a replay of a real game.</p>
+  <small id="meta">Loading the game…</small>
+  <nav id="nav" aria-label="Rounds"></nav>
+</header>
+<main id="main"></main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let game;
+
+function show(n) {
+  const r = game.rounds[n], votes = r.vote_results.votes, max = Math.max(...Object.values(votes), 1), born = r.new_agent;
+  document.querySelectorAll('nav button').forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+  const why = name => r.vote_results.vote_details.filter(v => v.voted_for === name)
+    .map(v => `<p><b>${esc(v.voter)}:</b> ${esc(v.justification.split('\n\n')[0])}</p>`).join('');
+  $('main').innerHTML = `<h2>${esc(r.question)}</h2>` +
+    Object.keys(r.answers).sort((a, b) => votes[b] - votes[a]).map(name => `
+      <article class="${name === r.eliminated_agent ? 'out' : ''}"><h3>${esc(name)}</h3>
+      ${votes[name] ? `<div class="bar" style="width:${votes[name] / max * 100}%"></div>` : ''}
+      <small>${votes[name]} ${votes[name] === 1 ? 'vote' : 'votes'}</small>
+      <p>${esc(r.answers[name])}</p>
+      ${votes[name] ? `<details><summary>Who voted for it</summary>${why(name)}</details>` : ''}</article>`).join('') +
+    `<h2>New agent: ${esc(born.name)}</h2><p>Built from ${esc(born.parent_name)}, generation ${esc(born.generation)}.</p>
+     <details><summary>Its personality</summary><p>${esc(born.personality_prompt)}</p></details>`;
+}
+
+fetch('game.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(g => {
+  game = g;
+  $('meta').innerHTML = `Played on ${esc(g.metadata.start_time.slice(0, 10))} with ${esc(g.rounds[0].new_agent.model)}. <a href="https://github.com/ADITYABHURAN/Ai-Hunger-Game">See the code</a>`;
+  $('nav').innerHTML = g.rounds.map((_, i) => `<button>Round ${i + 1}</button>`).join('');
+  document.querySelectorAll('nav button').forEach((b, i) => b.onclick = () => show(i));
+  show(0);
+}).catch(() => { $('meta').textContent = 'The game could not be loaded. Refresh to try again.'; });
+</script>
+</body>
+</html>

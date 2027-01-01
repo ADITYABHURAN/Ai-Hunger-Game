@@ -331,6 +331,9 @@
             }
         }
 
+        // Names come from a model, so never treat them as HTML
+        const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
         function startStatusPolling() {
             statusCheckInterval = setInterval(checkStatus, 2000);
         }
@@ -368,7 +371,7 @@
             
             statusDisplay.innerHTML = `
                 <span class="status-badge ${badgeClass}">${status}</span>
-                <p style="margin-top: 10px;">${message}</p>
+                <p style="margin-top: 10px;">${esc(message)}</p>
             `;
         }
 
@@ -394,11 +397,11 @@
 
             container.innerHTML = sortedAgents.map((agent, index) => `
                 <div class="agent-card">
-                    <h3>${index + 1}. ${agent.name}</h3>
+                    <h3>${index + 1}. ${esc(agent.name)}</h3>
                     <p>Generation: ${agent.generation}</p>
                     <p>Rounds Survived: ${agent.rounds_survived}</p>
                     <p>Votes Received: ${agent.votes_received}</p>
-                    ${agent.parent_name ? `<p>Parent: ${agent.parent_name}</p>` : ''}
+                    ${agent.parent_name ? `<p>Parent: ${esc(agent.parent_name)}</p>` : ''}
                 </div>
             `).join('');
         }
@@ -427,7 +430,7 @@
                     updateStatus('error', 'API server not reachable. Please start the server.');
                 }
             } catch (error) {
-                updateStatus('error', 'API server not reachable. Please start the server with: python -m ai_hunger_games.api.server');
+                updateStatus('error', 'API server not reachable. Please start the server with: python api/server.py');
             }
         });
     </script>

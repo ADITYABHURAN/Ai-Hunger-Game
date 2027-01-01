@@ -77,7 +77,7 @@ class HungerGamesSimulation:
             List of personality dictionaries
         """
         if personalities_file is None:
-            personalities_file = os.path.join("prompts", "base_personalities.json")
+            personalities_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts", "base_personalities.json")
         
         if not os.path.exists(personalities_file):
             print(f"⚠️  Personalities file not found: {personalities_file}")
@@ -118,9 +118,12 @@ class HungerGamesSimulation:
         # Ensure we have enough personalities
         if len(personalities) < self.num_agents:
             print(f"⚠️  Only {len(personalities)} personalities available, need {self.num_agents}")
-            # Duplicate some personalities if needed
-            while len(personalities) < self.num_agents:
-                personalities.append(personalities[len(personalities) % len(personalities)])
+            # Reuse personalities under new names
+            originals = list(personalities)
+            personalities = [
+                {**p, "name": p["name"] if i < len(originals) else f"{p['name']} #{i // len(originals) + 1}"}
+                for i, p in enumerate(originals[i % len(originals)] for i in range(self.num_agents))
+            ]
         
         print(f"\n🎮 Initializing {self.num_agents} agents...")
         
@@ -277,12 +280,12 @@ class HungerGamesSimulation:
         # Ensure we have enough questions
         if len(questions) < self.num_rounds:
             print(f"⚠️  Only {len(questions)} questions provided, need {self.num_rounds}")
-            # Repeat questions if needed
-            while len(questions) < self.num_rounds:
-                questions.append(questions[len(questions) % len(questions)])
+            # Repeat questions in order
+            questions = [questions[i % len(questions)] for i in range(self.num_rounds)]
         
-        # Initialize agents
-        self.initialize_agents()
+        # Keep agents that were already loaded, such as custom personalities
+        if not self.agents:
+            self.initialize_agents()
         
         # Run rounds
         print(f"\n🎬 Starting simulation: {self.num_rounds} rounds\n")

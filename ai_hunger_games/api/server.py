@@ -48,7 +48,6 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -225,6 +224,10 @@ async def get_log_file(filename: str):
     Returns:
         Log file contents
     """
+    # On Windows a backslash in the name could point outside the data folder
+    if os.path.basename(filename) != filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Invalid file name")
+    
     filepath = os.path.join("data", filename)
     
     if not os.path.exists(filepath):
@@ -255,7 +258,7 @@ async def health_check():
     return {"status": "healthy"}
 
 
-def start_server(host: str = "0.0.0.0", port: int = 8000):
+def start_server(host: str = "127.0.0.1", port: int = 8000):
     """
     Start the FastAPI server.
     
